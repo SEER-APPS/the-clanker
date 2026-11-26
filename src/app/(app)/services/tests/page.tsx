@@ -8,13 +8,15 @@ import {
   usePostServiceTestDataTopupMutation,
 } from "@/store/admin-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatAdminMutationError } from "@/lib/admin-api-envelope";
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 type NetworkRow = {
   slug: string;
@@ -278,6 +280,24 @@ export default function ServiceTestsPage(): React.ReactElement {
               )}
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-none border-dashed">
+        <CardHeader className="border-b py-3">
+          <CardTitle className="admin-card-title">Hubtel data (MoMo)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-muted-foreground text-sm">
+            Buy live Hubtel packs (e.g. 400 MB / GHS 50): recipient SIM gets the data, your MoMo
+            pays. Cart + quantity live on Hubtel tools.
+          </p>
+          <Link
+            href="/services/hubtel/tests"
+            className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
+          >
+            Open Hubtel data bundles
+          </Link>
         </CardContent>
       </Card>
 
