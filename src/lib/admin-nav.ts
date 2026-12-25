@@ -43,6 +43,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: "Hubtel", href: "/services/hubtel" },
       { label: "Recurring Payments", href: "/services/recurring" },
       { label: "Hubnet Data", href: "/services/hubnet" },
+      { label: "DataMart Data", href: "/services/datamart" },
       { label: "Data Catalogue", href: "/services/data-catalogue" },
     ],
   },

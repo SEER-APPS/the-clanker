@@ -32,6 +32,7 @@ import {
   Users,
   Wallet,
   Loader2,
+  Gauge,
 } from "lucide-react";
 import {
   Sidebar,
@@ -82,6 +83,7 @@ const NAV_ICON_BY_HREF: Record<string, React.ComponentType<{ className?: string 
   "/services/hubtel": MessageSquareText,
   "/services/recurring": Repeat,
   "/services/hubnet": Database,
+  "/services/datamart": Gauge,
   "/services/data-catalogue": Database,
 
   "/staff/admins": Users,

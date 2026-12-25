@@ -27,6 +27,114 @@ export type RecurringFunding = {
   }>;
 };
 
+export type DataMartSettings = {
+  enabled: boolean;
+  markupPercent: number;
+  minMarginGhs: number;
+  roundToGhs: number;
+  minWalletBalanceGhs: number;
+  lowBalanceAlertGhs: number;
+  maxDeliveryWaitMinutes: number;
+  fundingNotes: string | null;
+  updatedAt: string;
+};
+
+export type DataMartLane = {
+  lane: "fast" | "standard";
+  fastLaneActive: boolean;
+  expressActive: boolean;
+  standardWaitMinutes: number | null;
+  lastDeliveryMinutes: number | null;
+  minutesSinceLastDelivery: number | null;
+  expectedWaitMinutes: number | null;
+};
+
+/** GET /admin/v1/services/datamart/summary */
+export type DataMartSummary = {
+  configured: boolean;
+  settings: DataMartSettings;
+  balance_ghs: number | null;
+  balance_error: string | null;
+  mtn_available: boolean;
+  mtn_unavailable_reason: string | null;
+  lane: DataMartLane | null;
+  average_daily_spend_ghs: number;
+  suggested_top_up_ghs: number | null;
+  transactions_by_status: Record<string, number>;
+  funding_model: { summary: string; steps: string[] };
+};
+
+export type DataMartCatalogBundle = {
+  network: "YELLO" | "TELECEL" | "AT_PREMIUM";
+  capacity_gb: number;
+  label: string;
+  in_stock: boolean;
+  wholesale_ghs: number;
+  wholesale_per_gb: number;
+  retail_ghs: number;
+  margin_ghs: number;
+  margin_percent: number;
+};
+
+/** GET /admin/v1/services/datamart/catalog */
+export type DataMartCatalog = {
+  settings: DataMartSettings;
+  networks: Array<{ network: string; name: string; seer_telco: string }>;
+  bundles: DataMartCatalogBundle[];
+  result_checkers: Array<{ name: string; description: string; priceGhs: number; inStock: boolean; stockCount: number | null }> | null;
+  fetched_at: string;
+};
+
+export type DataMartLaneNotice = {
+  level: "slow" | "stalled";
+  title: string;
+  message: string;
+  expectedWaitMinutes: number;
+  etaAt: string;
+  etaTime: string;
+};
+
+/** GET /admin/v1/services/datamart/lane */
+export type DataMartLaneReport = {
+  current: DataMartLane | null;
+  level: "normal" | "slow" | "stalled" | "unknown";
+  level_since: string | null;
+  notice: DataMartLaneNotice | null;
+  max_delivery_wait_minutes: number;
+  monitor_interval_minutes: number;
+  history: {
+    hours: number;
+    samples: Array<{ at: string; level: string; expected_wait_minutes: number | null; fast_lane_active: boolean }>;
+    deliveries: Array<{ tracking_id: number; placed_at: string; delivered_at: string; minutes: number }>;
+    stats: {
+      delivery_minutes_p50: number | null;
+      delivery_minutes_p90: number | null;
+      delivery_count: number;
+      share_of_time: { normal: number; slow: number; stalled: number; unknown: number };
+      wait_by_hour: Array<{ hour: number; avg_wait_minutes: number | null; samples: number }>;
+    };
+  };
+};
+
+export type DataMartTransactionRow = {
+  id: number;
+  reference: string;
+  service_order_id: string;
+  network: string;
+  recipient_phone: string;
+  capacity_gb: number;
+  wholesale_ghs: number | null;
+  retail_ghs: number | null;
+  status: string;
+  provider_status: string | null;
+  lane_wait_minutes: number | null;
+  error_message: string | null;
+  placed_at: string | null;
+  completed_at: string | null;
+  delivery_minutes: number | null;
+  created_at: string;
+};
+
 type FeatureToggleAuditActor = {
   adminId: string;
   adminName: string;
@@ -55,6 +163,7 @@ export const adminApi = createApi({
     "Permit",
     "Hubtel",
     "Hubnet",
+    "DataMart",
     "Settings",
     "Staff",
     "Balances",
@@ -569,6 +678,47 @@ export const adminApi = createApi({
       transformResponse: (raw: unknown) => adminTransformResponse<Record<string, unknown>>(raw),
       providesTags: ["Hubnet"],
     }),
+    getDataMartSummary: builder.query<DataMartSummary, void>({
+      query: () => "/services/datamart/summary",
+      transformResponse: (raw: unknown) => adminTransformResponse<DataMartSummary>(raw),
+      providesTags: ["DataMart"],
+    }),
+    getDataMartCatalog: builder.query<DataMartCatalog, void>({
+      query: () => "/services/datamart/catalog",
+      transformResponse: (raw: unknown) => adminTransformResponse<DataMartCatalog>(raw),
+      providesTags: ["DataMart"],
+    }),
+    getDataMartLane: builder.query<DataMartLaneReport, { hours?: number } | void>({
+      query: (params) => ({ url: "/services/datamart/lane", params: params ?? {} }),
+      transformResponse: (raw: unknown) => adminTransformResponse<DataMartLaneReport>(raw),
+      providesTags: ["DataMart"],
+    }),
+    getDataMartTransactions: builder.query<
+      { total: number; transactions: DataMartTransactionRow[] },
+      { page?: number; per_page?: number; status?: string } | void
+    >({
+      query: (params) => ({ url: "/services/datamart/transactions", params: params ?? {} }),
+      transformResponse: (raw: unknown) =>
+        adminTransformResponse<{ total: number; transactions: DataMartTransactionRow[] }>(raw),
+      providesTags: ["DataMart"],
+    }),
+    updateDataMartSettings: builder.mutation<{ settings: DataMartSettings }, Record<string, unknown>>({
+      query: (body) => ({ url: "/services/datamart/settings", method: "PATCH", body }),
+      transformResponse: (raw: unknown) => adminTransformResponse<{ settings: DataMartSettings }>(raw),
+      invalidatesTags: ["DataMart"],
+    }),
+    sampleDataMartLane: builder.mutation<unknown, void>({
+      query: () => ({ url: "/services/datamart/lane/sample", method: "POST", body: {} }),
+      invalidatesTags: ["DataMart"],
+    }),
+    reconcileDataMartOrder: builder.mutation<unknown, string>({
+      query: (orderId) => ({
+        url: `/services/datamart/orders/${encodeURIComponent(orderId)}/reconcile`,
+        method: "POST",
+        body: {},
+      }),
+      invalidatesTags: ["DataMart"],
+    }),
     serviceOrderVerify: builder.mutation<unknown, { phone: string; network?: string | null }>({
       query: (body) => ({ url: "/services/order/verify", method: "POST", body }),
     }),
@@ -732,6 +882,13 @@ export const {
   useHubnetTestDeliverMutation,
   useHubnetStatusCheckMutation,
   useGetHubnetTransactionsQuery,
+  useGetDataMartSummaryQuery,
+  useGetDataMartCatalogQuery,
+  useGetDataMartLaneQuery,
+  useGetDataMartTransactionsQuery,
+  useUpdateDataMartSettingsMutation,
+  useSampleDataMartLaneMutation,
+  useReconcileDataMartOrderMutation,
   useServiceOrderVerifyMutation,
   useServiceOrderCreateMutation,
   useServiceOrderPayDirectMutation,
