@@ -135,7 +135,14 @@ export default function DataMartAdminPage(): React.ReactElement {
       .filter((b) => b.network === network)
       .map((b: DataMartCatalogBundle) => {
         const preview = retailFor(b.wholesale_ghs, rule);
-        return { ...b, preview, previewMargin: Math.round((preview - b.wholesale_ghs) * 100) / 100 };
+        const regular = b.regular_wholesale_ghs !== null ? retailFor(b.regular_wholesale_ghs, rule) : null;
+        return {
+          ...b,
+          preview,
+          previewMargin: Math.round((preview - b.wholesale_ghs) * 100) / 100,
+          // Seer's usual price for this bundle once the promo ends.
+          regularPreview: regular !== null && regular > preview ? regular : null,
+        };
       });
   }, [catalog, network, rule]);
 
@@ -367,6 +374,17 @@ export default function DataMartAdminPage(): React.ReactElement {
             ) : null}
           </div>
 
+          {catalog?.promo ? (
+            <div className="bg-muted/40 border p-3 text-sm">
+              <span className="font-semibold">{catalog.promo.title} is on.</span>{" "}
+              {catalog.promo.ends_at
+                ? `Ends ${new Date(catalog.promo.ends_at).toLocaleString("en-GB", { timeZone: "Africa/Accra", dateStyle: "medium", timeStyle: "short" })}. `
+                : ""}
+              Promo bundles are cheaper automatically and the app labels them with the usual price. When the promo
+              ends, prices and labels go back by themselves.
+            </div>
+          ) : null}
+
           {catalogError ? (
             <p className="text-sm">Couldn&apos;t load DataMart prices: {formatAdminMutationError(catalogError)}</p>
           ) : null}
@@ -395,7 +413,17 @@ export default function DataMartAdminPage(): React.ReactElement {
                 ) : (
                   rows.map((row) => (
                     <TableRow key={`${row.network}-${row.capacity_gb}`}>
-                      <TableCell className="font-medium">{row.label}</TableCell>
+                      <TableCell className="font-medium">
+                        {row.label}
+                        {row.promo_title ? (
+                          <Badge variant="black" className="ml-2">
+                            Promo
+                          </Badge>
+                        ) : null}
+                        {row.regularPreview !== null ? (
+                          <span className="text-muted-foreground ml-2 text-xs">usually {ghs(row.regularPreview)}</span>
+                        ) : null}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">{ghs(row.wholesale_ghs)}</TableCell>
                       <TableCell className="text-muted-foreground text-right tabular-nums">
                         {ghs(row.wholesale_per_gb)}

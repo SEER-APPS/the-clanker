@@ -49,6 +49,82 @@ export type DataMartLane = {
   expectedWaitMinutes: number | null;
 };
 
+/** GET /admin/v1/services/hubtel/payouts */
+export type HubtelPayoutRow = {
+  id: string;
+  client_reference: string;
+  recipient_msisdn: string;
+  recipient_name: string | null;
+  channel: string;
+  amount: number;
+  charges: number | null;
+  fee_percent: number | null;
+  amount_debited: number | null;
+  description: string;
+  status: "pending" | "success" | "failed";
+  response_code: string | null;
+  message: string | null;
+  hubtel_transaction_id: string | null;
+  external_transaction_id: string | null;
+  requested_by_name: string | null;
+  created_at: string;
+  settled_at: string | null;
+};
+
+export type HubtelPayoutsReport = {
+  configured: boolean;
+  max_test_ghs: number;
+  disbursement_balance_ghs: number | null;
+  payouts: HubtelPayoutRow[];
+};
+
+export type HubtelPayoutVerify = {
+  success: boolean;
+  phone: string;
+  network: string | null;
+  name?: string | null;
+  momo_registered: boolean;
+  momo_ip_not_whitelisted: boolean;
+};
+
+/** GET /admin/v1/services/hubtel/fees */
+export type HubtelFeeGroup = {
+  kind: "collection" | "payout";
+  channel: string;
+  count: number;
+  totalAmount: number;
+  totalCharges: number;
+  effectivePercent: number | null;
+  minPercent: number | null;
+  maxPercent: number | null;
+  minCharge: number | null;
+  maxCharge: number | null;
+};
+
+export type HubtelFeeSummary = {
+  days: number;
+  groups: HubtelFeeGroup[];
+  withoutFee: number;
+  recent: Array<{
+    kind: string;
+    source: string;
+    clientReference: string;
+    channel: string | null;
+    amount: number;
+    charges: number | null;
+    percent: number | null;
+    occurredAt: string;
+  }>;
+};
+
+export type HubtelFeeSampleResult = {
+  checked: number;
+  recorded: number;
+  withoutFee: number;
+  recurringCopied: number;
+  stoppedReason: string | null;
+};
+
 /** GET /admin/v1/services/datamart/summary */
 export type DataMartSummary = {
   configured: boolean;
@@ -74,6 +150,10 @@ export type DataMartCatalogBundle = {
   retail_ghs: number;
   margin_ghs: number;
   margin_percent: number;
+  /** Set while DataMart runs a promo on this bundle. */
+  promo_title: string | null;
+  /** DataMart's usual cost for this bundle outside the promo. */
+  regular_wholesale_ghs: number | null;
 };
 
 /** GET /admin/v1/services/datamart/catalog */
@@ -82,6 +162,7 @@ export type DataMartCatalog = {
   networks: Array<{ network: string; name: string; seer_telco: string }>;
   bundles: DataMartCatalogBundle[];
   result_checkers: Array<{ name: string; description: string; priceGhs: number; inStock: boolean; stockCount: number | null }> | null;
+  promo: { title: string; ends_at: string | null } | null;
   fetched_at: string;
 };
 
@@ -164,6 +245,7 @@ export const adminApi = createApi({
     "Hubtel",
     "Hubnet",
     "DataMart",
+    "HubtelPayouts",
     "Settings",
     "Staff",
     "Balances",
@@ -678,6 +760,42 @@ export const adminApi = createApi({
       transformResponse: (raw: unknown) => adminTransformResponse<Record<string, unknown>>(raw),
       providesTags: ["Hubnet"],
     }),
+    getHubtelPayouts: builder.query<HubtelPayoutsReport, void>({
+      query: () => "/services/hubtel/payouts",
+      transformResponse: (raw: unknown) => adminTransformResponse<HubtelPayoutsReport>(raw),
+      providesTags: ["HubtelPayouts"],
+    }),
+    verifyHubtelPayoutRecipient: builder.mutation<HubtelPayoutVerify, { phone: string; network?: string }>({
+      query: (body) => ({ url: "/services/hubtel/payouts/verify", method: "POST", body }),
+      transformResponse: (raw: unknown) => adminTransformResponse<HubtelPayoutVerify>(raw),
+    }),
+    sendHubtelPayout: builder.mutation<
+      { payout: HubtelPayoutRow },
+      { phone: string; network?: string; amount: number; recipient_name?: string; description?: string }
+    >({
+      query: (body) => ({ url: "/services/hubtel/payouts", method: "POST", body }),
+      transformResponse: (raw: unknown) => adminTransformResponse<{ payout: HubtelPayoutRow }>(raw),
+      invalidatesTags: ["HubtelPayouts"],
+    }),
+    refreshHubtelPayout: builder.mutation<{ payout: HubtelPayoutRow }, string>({
+      query: (payoutId) => ({
+        url: `/services/hubtel/payouts/${encodeURIComponent(payoutId)}/refresh`,
+        method: "POST",
+        body: {},
+      }),
+      transformResponse: (raw: unknown) => adminTransformResponse<{ payout: HubtelPayoutRow }>(raw),
+      invalidatesTags: ["HubtelPayouts"],
+    }),
+    getHubtelFees: builder.query<HubtelFeeSummary, { days?: number } | void>({
+      query: (params) => ({ url: "/services/hubtel/fees", params: params ?? {} }),
+      transformResponse: (raw: unknown) => adminTransformResponse<HubtelFeeSummary>(raw),
+      providesTags: ["HubtelPayouts"],
+    }),
+    sampleHubtelFees: builder.mutation<HubtelFeeSampleResult, void>({
+      query: () => ({ url: "/services/hubtel/fees/sample", method: "POST", body: {} }),
+      transformResponse: (raw: unknown) => adminTransformResponse<HubtelFeeSampleResult>(raw),
+      invalidatesTags: ["HubtelPayouts"],
+    }),
     getDataMartSummary: builder.query<DataMartSummary, void>({
       query: () => "/services/datamart/summary",
       transformResponse: (raw: unknown) => adminTransformResponse<DataMartSummary>(raw),
@@ -882,6 +1000,12 @@ export const {
   useHubnetTestDeliverMutation,
   useHubnetStatusCheckMutation,
   useGetHubnetTransactionsQuery,
+  useGetHubtelPayoutsQuery,
+  useVerifyHubtelPayoutRecipientMutation,
+  useSendHubtelPayoutMutation,
+  useRefreshHubtelPayoutMutation,
+  useGetHubtelFeesQuery,
+  useSampleHubtelFeesMutation,
   useGetDataMartSummaryQuery,
   useGetDataMartCatalogQuery,
   useGetDataMartLaneQuery,

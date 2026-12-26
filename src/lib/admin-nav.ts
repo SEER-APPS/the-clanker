@@ -44,6 +44,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: "Recurring Payments", href: "/services/recurring" },
       { label: "Hubnet Data", href: "/services/hubnet" },
       { label: "DataMart Data", href: "/services/datamart" },
+      { label: "Payouts & Fees", href: "/services/payouts" },
       { label: "Data Catalogue", href: "/services/data-catalogue" },
     ],
   },
