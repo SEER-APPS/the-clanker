@@ -62,7 +62,7 @@ function hoursLabel(minutes: number | null | undefined): string {
 const LEVEL_TEXT: Record<string, string> = {
   normal: "Normal",
   slow: "Slow — buyers see an ETA",
-  stalled: "Stalled — MTN offers hidden",
+  stalled: "Stalled — still on sale, ops alerted",
   unknown: "No reading yet",
 };
 
@@ -219,7 +219,7 @@ export default function DataMartAdminPage(): React.ReactElement {
         tension: 0.2,
       },
       {
-        label: "Hide limit",
+        label: "Alert limit",
         data: samples.map(() => (lane?.max_delivery_wait_minutes ?? 240) / 60),
         borderColor: "#9a9a9a",
         borderDash: [4, 4],
@@ -529,7 +529,7 @@ export default function DataMartAdminPage(): React.ReactElement {
             </div>
           </div>
           <p className="text-muted-foreground text-xs">
-            Left: expected wait for a new order over time; the dashed line is the hide limit. Right: average wait by
+            Left: expected wait for a new order over time; the dashed line is the alert limit. Right: average wait by
             hour of day (Ghana time), to show when DataMart is usually fast.
           </p>
         </CardContent>
@@ -561,7 +561,7 @@ export default function DataMartAdminPage(): React.ReactElement {
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="dm-max-wait">Hide MTN if wait over (hours)</Label>
+                <Label htmlFor="dm-max-wait">Alert ops if wait over (hours)</Label>
                 <Input
                   id="dm-max-wait"
                   inputMode="decimal"
@@ -571,8 +571,8 @@ export default function DataMartAdminPage(): React.ReactElement {
               </div>
             </div>
             <p className="text-muted-foreground text-xs">
-              Under an hour&apos;s wait counts as normal. Between that and the hide limit, buyers see when their bundle
-              should arrive. Above the limit, DataMart MTN bundles are hidden and the Hubtel ones stay on sale.
+              Under an hour&apos;s wait counts as normal. Above that, buyers see when their bundle should arrive and must
+              accept the wait before buying. Bundles are never hidden for being slow; above this limit ops get an email.
             </p>
             <Button onClick={() => void handleSave()} disabled={!draft || saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
